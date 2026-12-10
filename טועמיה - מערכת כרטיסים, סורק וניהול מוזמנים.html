@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="טועמיה">
+    <title>טועמיה - כרטיסים, סורק וניהול מוזמנים</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Heebo & Rubik -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&family=Rubik:wght@600;800&display=swap" rel="stylesheet">
+
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- QRCode.js להפקת ברקודים -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- HTML5-QRCode לסריקה ממצלמת הטלפון -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <style>
+        /* הגדרות טיפוגרפיה ובסיס מותאמות למובייל */
+        body {
+            font-family: 'Heebo', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+        .font-display {
+            font-family: 'Rubik', sans-serif;
+        }
+
+        /* מגרעות צדדיות לכרטיס האירוע */
+        .ticket-cutout-left, .ticket-cutout-right {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background-color: #f8fafc;
+            border-radius: 9999px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 10;
+        }
+        .ticket-cutout-left {
+            left: -12px;
+            box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.06);
+        }
+        .ticket-cutout-right {
+            right: -12px;
+            box-shadow: inset 2px 0 4px rgba(0, 0, 0, 0.06);
+        }
+
+        /* התאמת אזור מצלמת הברקוד */
+        #qr-reader {
+            border: none !important;
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+        #qr-reader video {
+            object-fit: cover !important;
+            border-radius: 1rem;
+        }
+        #qr-reader__dashboard_section_csr span,
+        #qr-reader__dashboard_section_swaplink {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24">
+
+    <!-- כותרת עליונה (Header) -->
+    <header class="bg-gradient-to-l from-slate-900 via-slate-800 to-amber-900 text-white shadow-md sticky top-0 z-30 border-b border-amber-500/30">
+        <div class="max-w-md mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="bg-amber-500/20 border border-amber-400/30 p-2 rounded-xl shrink-0">
+                    <i class="ph-fill ph-music-notes text-2xl text-amber-400"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-display text-xl font-extrabold tracking-tight leading-none text-white truncate">טועמיה</h1>
+                        <span id="room-pill" class="text-[10px] bg-white/10 border border-white/15 text-amber-200 px-2 py-0.5 rounded-full font-mono truncate">חדר: main</span>
+                    </div>
+                    <p class="text-xs text-amber-200 font-medium mt-0.5 truncate">התוועדות שירים, ניגונים וחמין • 15 ₪</p>
+                </div>
+            </div>
+
+            <div id="connection-badge" class="flex items-center gap-1.5 bg-black/30 border border-white/10 px-2.5 py-1 rounded-full text-xs font-medium shrink-0">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="status-dot"></span>
+                <span id="status-text">מסונכרן</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- באנר הסבר להתקנה במסך הבית ופתיחה בדפדפן חיצוני -->
+    <div id="install-help-banner" class="hidden max-w-md w-full mx-auto px-4 pt-3">
+        <div class="bg-amber-50 border border-amber-300/90 text-amber-950 rounded-2xl p-3.5 text-xs shadow-xs space-y-2">
+            <div class="flex items-start justify-between gap-2">
+                <div class="space-y-1 leading-relaxed">
+                    <p class="font-bold text-amber-950 flex items-center gap-1.5">
+                        <i class="ph-bold ph-device-mobile text-base text-amber-700"></i>
+                        <span>שמירה כאפליקציה בטלפון (Chrome / Safari)</span>
+                    </p>
+                    <p class="text-amber-900">
+                        כדי לשמור את האפליקציה על מסך הבית ללא שורת כתובת: פתח את הקישור בדפדפן <b>Chrome</b> (אנדרואיד) או <b>Safari</b> (אייפון), לחץ על התפריט/שיתוף ובחר <b>"הוסף למסך הבית"</b>.
+                    </p>
+                </div>
+                <button type="button" id="btn-dismiss-install-banner" class="text-amber-800 hover:bg-amber-100 rounded-lg p-1.5 shrink-0 transition" aria-label="סגור באנר">
+                    <i class="ph-bold ph-x text-sm"></i>
+                </button>
+            </div>
+            <div class="flex items-center gap-2 pt-0.5">
+                <button type="button" id="btn-banner-copy-guest" class="flex-1 py-2 px-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                    <i class="ph-bold ph-link"></i>
+                    <span>העתק קישור לאורחים</span>
+                </button>
+                <button type="button" id="btn-banner-open-external" class="py-2 px-3 bg-white hover:bg-amber-100/60 text-amber-950 border border-amber-300 font-bold rounded-xl flex items-center justify-center gap-1.5 transition">
+                    <i class="ph-bold ph-arrow-square-out"></i>
+                    <span>קישור נקי</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- אזור התראות צפות (Toast) -->
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-sm pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- תוכן ראשי -->
+    <main class="flex-1 w-full max-w-md mx-auto px-4 pt-5">
+
+        <!-- ========================================== -->
+        <!-- טאב 1: כרטיס וברקוד (רכישת כרטיס והנפקה) -->
+        <!-- ========================================== -->
+        <section id="tab-buy" class="space-y-5">
+            <!-- באנר אירוע -->
+            <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-3xl p-5 shadow-md border border-amber-500/30 relative overflow-hidden">
+                <div class="absolute -left-6 -top-6 w-28 h-28 bg-amber-500/15 rounded-full blur-md pointer-events-none"></div>
+                <div class="flex justify-between items-start gap-3 relative z-10">
+                    <div>
+                        <span class="inline-block bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-bold px-2.5 py-1 rounded-full mb-2">פתוח להרשמה</span>
+                        <h2 class="text-xl font-bold text-white">כרטיס כניסה לטועמיה</h2>
+                        <p class="text-xs text-slate-300 mt-1 leading-relaxed">התוועדות שירים, ניגונים וחמין. הזמן כרטיס וקבל ברקוד אישי לסריקה מהירה בכניסה.</p>
+                    </div>
+                    <div class="bg-amber-500/15 border border-amber-400/40 rounded-2xl px-3.5 py-2 text-center shrink-0">
+                        <span class="block text-[11px] text-amber-200 font-medium">מחיר</span>
+                        <span class="font-display text-2xl font-extrabold text-amber-400">15₪</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- שלב 1: טופס פרטים ובחירת אמצעי תשלום -->
+            <div id="purchase-form-card" class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                <h3 class="text-base font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <i class="ph-duotone ph-ticket text-amber-600 text-xl"></i>
+                    <span>פרטי הרוכש/ת</span>
+                </h3>
+
+                <form id="ticket-form" class="space-y-4">
+                    <div>
+                        <label for="buyer-name" class="block text-sm font-medium text-slate-700 mb-1">שם מלא *</label>
+                        <input type="text" id="buyer-name" required placeholder="לדוגמה: ישראל ישראלי"
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition text-base">
+                    </div>
+
+                    <div>
+                        <label for="buyer-phone" class="block text-sm font-medium text-slate-700 mb-1">מספר טלפון נייד *</label>
+                        <input type="tel" id="buyer-phone" required placeholder="050-0000000" dir="ltr"
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition text-base text-right">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">כמות כרטיסים</label>
+                        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-2xl p-1.5">
+                            <button type="button" id="btn-qty-minus" class="w-11 h-11 rounded-xl bg-white shadow-xs flex items-center justify-center text-slate-700 font-bold text-lg active:scale-95 transition" aria-label="הפחת כמות">
+                                <i class="ph-bold ph-minus"></i>
+                            </button>
+                            <div class="text-center">
+                                <span id="ticket-qty-display" class="font-bold text-lg text-slate-900">1</span>
+                                <span class="text-xs text-slate-500 block">כרטיסים</span>
+                            </div>
+                            <button type="button" id="btn-qty-plus" class="w-11 h-11 rounded-xl bg-white shadow-xs flex items-center justify-center text-slate-700 font-bold text-lg active:scale-95 transition" aria-label="הוסף כמות">
+                                <i class="ph-bold ph-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- סיכום לתשלום -->
+                    <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between">
+                        <span class="text-sm font-bold text-amber-950">סה"כ לתשלום:</span>
+                        <span id="total-price-display" class="text-xl font-extrabold text-amber-700">15 ₪</span>
+                    </div>
+
+                    <!-- בחירת אמצעי תשלום -->
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-2">בחר אמצעי תשלום *</label>
+                        <div class="grid grid-cols-3 gap-2" id="payment-methods-grid">
+                            <button type="button" data-method="bit" class="pay-method-btn border-2 border-amber-500 bg-amber-50/70 text-amber-950 rounded-xl p-2.5 flex flex-col items-center justify-center gap-1 transition">
+                                <span class="font-display font-extrabold text-base text-cyan-600">bit</span>
+                                <span class="text-[11px] font-bold">ביט</span>
+                            </button>
+                            <button type="button" data-method="paybox" class="pay-method-btn border-2 border-slate-200 bg-white text-slate-600 rounded-xl p-2.5 flex flex-col items-center justify-center gap-1 transition">
+                                <span class="font-display font-extrabold text-base text-blue-600">PayBox</span>
+                                <span class="text-[11px] font-bold">פייבוקס</span>
+                            </button>
+                            <button type="button" data-method="cash" class="pay-method-btn border-2 border-slate-200 bg-white text-slate-600 rounded-xl p-2.5 flex flex-col items-center justify-center gap-1 transition">
+                                <i class="ph-bold ph-money text-xl text-emerald-600"></i>
+                                <span class="text-[11px] font-bold">מזומן בכניסה</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="btn-generate-ticket"
+                        class="w-full py-3.5 px-6 bg-gradient-to-l from-amber-600 to-orange-500 hover:from-amber-700 hover:to-orange-600 text-white font-bold rounded-2xl shadow-lg shadow-amber-500/30 flex items-center justify-center gap-2 active:scale-[0.98] transition text-base">
+                        <i class="ph-bold ph-arrow-left text-xl"></i>
+                        <span>המשך לתשלום והפקת כרטיס</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- שלב 2: מסך ביצוע תשלום (Bit / PayBox / Cash) -->
+            <div id="payment-step-card" class="hidden bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <button type="button" id="btn-back-to-form" class="text-slate-500 hover:text-slate-800 flex items-center gap-1 text-sm font-medium">
+                        <i class="ph-bold ph-arrow-right"></i>
+                        <span>חזרה</span>
+                    </button>
+                    <span id="payment-badge-title" class="text-xs font-bold px-3 py-1 rounded-full bg-cyan-100 text-cyan-800">תשלום ב-Bit</span>
+                </div>
+
+                <div class="text-center space-y-1 py-2">
+                    <span class="text-xs text-slate-500">סכום לתשלום עבור <strong id="pay-step-qty">1</strong> כרטיסים:</span>
+                    <div id="pay-step-amount" class="text-3xl font-extrabold text-slate-900">15 ₪</div>
+                </div>
+
+                <div id="digital-pay-instructions" class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-3 text-center">
+                    <p id="pay-instruction-text" class="text-xs text-slate-600 leading-relaxed">
+                        לחץ על הכפתור מטה לפתיחת האפליקציה, או העבר ידנית למספר המארגן:
+                    </p>
+                    <div id="organizer-phone-box" class="flex items-center justify-center gap-2 bg-white py-2 px-3 rounded-xl border border-slate-200">
+                        <span id="organizer-phone-display" class="font-mono font-bold text-base text-slate-800" dir="ltr">050-0000000</span>
+                        <button type="button" id="btn-copy-org-phone" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg font-bold transition">
+                            העתק מספר
+                        </button>
+                    </div>
+
+                    <a id="external-pay-link" href="#" target="_blank" rel="noopener noreferrer"
+                        class="w-full py-3 px-4 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-sm shadow-sm transition">
+                        <i class="ph-bold ph-arrow-square-out text-lg"></i>
+                        <span id="external-pay-btn-text">פתח אפליקציית Bit לתשלום</span>
+                    </a>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-xs text-amber-900 flex items-start gap-2">
+                    <i class="ph-fill ph-info text-base text-amber-600 shrink-0 mt-0.5"></i>
+                    <span id="confirm-step-note">לאחר ביצוע ההעברה באפליקציה, לחץ על הכפתור למטה להנפקת ברקוד הכניסה שלך.</span>
+                </div>
+
+                <button type="button" id="btn-confirm-payment-done"
+                    class="w-full py-3.5 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 active:scale-[0.98] transition text-base">
+                    <i class="ph-bold ph-check-circle text-xl"></i>
+                    <span id="btn-confirm-payment-label">ביצעתי העברה, הנפק כרטיס</span>
+                </button>
+            </div>
+
+            <!-- שלב 3: תצוגת הכרטיס שהופק והברקוד -->
+            <div id="generated-ticket-container" class="hidden space-y-4">
+                <div id="ticket-visual-card" class="bg-white rounded-3xl shadow-lg border border-slate-200/80 overflow-hidden relative">
+                    <div class="bg-gradient-to-l from-slate-900 via-slate-800 to-amber-950 text-white p-5 text-center relative">
+                        <span class="text-xs uppercase tracking-widest text-amber-400 font-bold">כרטיס כניסה רשמי</span>
+                        <h3 class="font-display text-2xl font-extrabold mt-0.5">טועמיה</h3>
+                        <p class="text-xs text-amber-100/80 mt-0.5">התוועדות שירים, ניגונים וחמין</p>
+                    </div>
+
+                    <div class="relative flex items-center justify-between px-4 bg-white">
+                        <div class="ticket-cutout-right"></div>
+                        <div class="w-full border-b-2 border-dashed border-slate-200 my-1"></div>
+                        <div class="ticket-cutout-left"></div>
+                    </div>
+
+                    <div class="p-6 flex flex-col items-center text-center bg-white">
+                        <div id="qrcode-canvas-wrapper" class="p-3 bg-white border-2 border-slate-100 rounded-2xl shadow-xs mb-4 min-h-[184px] flex items-center justify-center">
+                            <!-- הברקוד מרונדר כאן -->
+                        </div>
+
+                        <div class="w-full bg-slate-50 rounded-2xl p-3.5 text-sm space-y-2 border border-slate-100">
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">שם האורח:</span>
+                                <span id="card-guest-name" class="font-bold text-slate-900">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">כמות כניסות:</span>
+                                <span id="card-guest-qty" class="font-bold text-amber-600">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">טלפון:</span>
+                                <span id="card-guest-phone" class="font-medium text-slate-700" dir="ltr">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">אמצעי תשלום:</span>
+                                <span id="card-payment-method" class="font-bold text-slate-800">-</span>
+                            </div>
+                            <div class="flex justify-between pt-2 border-t border-slate-200/70">
+                                <span class="text-slate-500">קוד כרטיס:</span>
+                                <span id="card-ticket-id" class="font-mono font-bold text-slate-900 tracking-wider">-</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button type="button" id="btn-download-ticket" class="py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl flex items-center justify-center gap-2 text-sm shadow-sm active:scale-95 transition">
+                        <i class="ph-bold ph-download-simple text-lg"></i>
+                        <span>שמור תמונה</span>
+                    </button>
+                    <button type="button" id="btn-copy-code" class="py-3 px-4 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-bold rounded-2xl flex items-center justify-center gap-2 text-sm shadow-sm active:scale-95 transition">
+                        <i class="ph-bold ph-copy text-lg"></i>
+                        <span>העתק קוד</span>
+                    </button>
+                </div>
+
+                <button type="button" id="btn-new-purchase" class="w-full py-3 text-amber-700 font-bold text-sm hover:underline">
+                    + הזמנת כרטיס נוסף
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- טאב 2: סורק כניסה (מצלמה + אימות ידני)      -->
+        <!-- ========================================== -->
+        <section id="tab-scan" class="hidden space-y-5">
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i class="ph-duotone ph-scan text-amber-600 text-2xl"></i>
+                        <span>סורק כניסה לאירוע</span>
+                    </h2>
+                    <button type="button" id="btn-toggle-camera" class="bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition shrink-0">
+                        <i class="ph-bold ph-camera text-base"></i>
+                        <span id="camera-btn-label">הפעל מצלמה</span>
+                    </button>
+                </div>
+
+                <div class="relative bg-slate-900 rounded-2xl overflow-hidden min-h-[260px] flex flex-col items-center justify-center text-center p-4">
+                    <div id="qr-reader" class="w-full"></div>
+                    <div id="camera-placeholder" class="text-slate-400 space-y-2 py-8">
+                        <i class="ph-duotone ph-qr-code text-5xl text-slate-500 mx-auto"></i>
+                        <p class="text-sm font-medium text-slate-300">המצלמה כבויה כרגע</p>
+                        <p class="text-xs text-slate-400 max-w-xs mx-auto">לחץ על "הפעל מצלמה" לסריקת ברקודים או השתמש באימות הידני למטה</p>
+                    </div>
+                </div>
+
+                <!-- תוצאת סריקה -->
+                <div id="scan-result-box" class="hidden mt-4 rounded-2xl p-4 border-2 transition-all">
+                    <div class="flex items-start gap-3">
+                        <div id="scan-result-icon" class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-2xl"></div>
+                        <div class="flex-1 min-w-0">
+                            <h4 id="scan-result-title" class="font-extrabold text-lg leading-tight"></h4>
+                            <p id="scan-result-desc" class="text-sm mt-1 font-medium"></p>
+                            <p id="scan-result-meta" class="text-xs mt-1.5 opacity-80 font-mono break-all"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- בדיקה ואישור ידני לפי קוד -->
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
+                <h3 class="text-sm font-bold text-slate-700 mb-2.5">בדיקה / אישור ידני לפי קוד</h3>
+                <form id="manual-verify-form" class="flex gap-2">
+                    <input type="text" id="manual-code-input" placeholder="לדוגמה: TOA-1234" dir="ltr"
+                        class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-amber-500 text-right">
+                    <button type="submit" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm shrink-0 active:scale-95 transition">
+                        אמת כרטיס
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- טאב 3: ניהול מוזמנים וקישורי שיתוף         -->
+        <!-- ========================================== -->
+        <section id="tab-admin" class="hidden space-y-5">
+            <!-- כרטיסי סטטיסטיקה -->
+            <div class="grid grid-cols-3 gap-2.5">
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs text-center">
+                    <span class="text-xs text-slate-500 block">כרטיסים</span>
+                    <span id="stat-total-tickets" class="font-display text-2xl font-extrabold text-slate-800 mt-0.5 block">0</span>
+                </div>
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs text-center">
+                    <span class="text-xs text-slate-500 block">נכנסו בפועל</span>
+                    <span id="stat-checked-in" class="font-display text-2xl font-extrabold text-emerald-600 mt-0.5 block">0</span>
+                </div>
+                <div class="bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-xs text-center">
+                    <span class="text-xs text-slate-500 block">הכנסות</span>
+                    <span id="stat-revenue" class="font-display text-2xl font-extrabold text-amber-600 mt-0.5 block">0₪</span>
+                </div>
+            </div>
+
+            <!-- ניהול קישורי אורחים ומנהלים -->
+            <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                        <i class="ph-duotone ph-users-three text-amber-600 text-xl"></i>
+                        <span>רשימת רוכשים וקישורים</span>
+                    </h2>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" id="btn-copy-guest-link" class="text-xs bg-amber-500 hover:bg-amber-600 text-white px-2.5 py-1.5 rounded-lg font-bold transition flex items-center gap-1 shadow-xs">
+                            <i class="ph-bold ph-share-network"></i>
+                            <span>קישור לאורחים</span>
+                        </button>
+                        <button type="button" id="btn-copy-admin-link" class="text-xs bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-1.5 rounded-lg font-bold transition flex items-center gap-1 shadow-xs">
+                            <i class="ph-bold ph-user-plus"></i>
+                            <span>קישור למנהלים</span>
+                        </button>
+                        <button type="button" id="btn-open-pay-settings" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1.5 rounded-lg font-medium transition flex items-center gap-1">
+                            <i class="ph-bold ph-gear"></i>
+                            <span>הגדרות תשלום</span>
+                        </button>
+                        <button type="button" id="btn-open-reset-modal" class="text-xs text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg font-medium transition flex items-center gap-1">
+                            <i class="ph ph-trash"></i>
+                            <span>איפוס נתונים</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- תצוגת קישור האורחים החיצוני להעתקה ופתיחה מהירה -->
+                <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-2.5 flex items-center justify-between gap-2 text-xs">
+                    <span id="guest-link-preview" class="font-mono text-amber-950 truncate" dir="ltr">-</span>
+                    <a id="open-guest-link-anchor" href="#" target="_blank" rel="noopener noreferrer" class="shrink-0 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg font-bold transition">
+                        פתח תצוגת אורח
+                    </a>
+                </div>
+
+                <!-- חיפוש וסינון סטטוס -->
+                <div class="flex gap-2">
+                    <div class="relative flex-1">
+                        <i class="ph ph-magnifying-glass absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="admin-search-input" placeholder="חיפוש לפי שם, טלפון או קוד..."
+                            class="w-full pr-10 pl-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    </div>
+                    <select id="admin-filter-select" aria-label="סינון אורחים" class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        <option value="all">הכל</option>
+                        <option value="pending">ממתינים לכניסה</option>
+                        <option value="checked_in">נכנסו</option>
+                    </select>
+                </div>
+
+                <!-- רשימת הכרטיסים -->
+                <div id="tickets-list-container" class="space-y-2.5 max-h-[420px] overflow-y-auto pt-1">
+                    <div class="text-center py-8 text-slate-400 text-sm">
+                        עדיין לא נרכשו כרטיסים לחדר זה.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- תפריט ניווט תחתון (Bottom Navigation) -->
+    <nav id="bottom-nav" class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200/80 shadow-lg z-40">
+        <div class="max-w-md mx-auto grid grid-cols-3 h-16">
+            <button type="button" data-target="tab-buy" class="nav-btn flex flex-col items-center justify-center gap-1 text-amber-600 font-bold transition">
+                <i class="ph-fill ph-ticket text-2xl"></i>
+                <span class="text-xs">כרטיס וברקוד</span>
+            </button>
+            <button type="button" data-target="tab-scan" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 font-medium transition">
+                <i class="ph ph-qr-code text-2xl"></i>
+                <span class="text-xs">סורק כניסה</span>
+            </button>
+            <button type="button" data-target="tab-admin" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 font-medium transition">
+                <i class="ph ph-list-checks text-2xl"></i>
+                <span class="text-xs">ניהול מוזמנים</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Modal: הגדרות תשלום למארגן -->
+    <div id="pay-settings-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-base text-slate-800 flex items-center gap-2">
+                    <i class="ph-duotone ph-credit-card text-amber-600 text-xl"></i>
+                    <span>הגדרות קבלת תשלום</span>
+                </h3>
+                <button type="button" id="btn-close-pay-settings" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600" aria-label="סגור">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+            <form id="pay-settings-form" class="space-y-3 text-sm">
+                <div>
+                    <label for="setting-org-phone" class="block font-medium text-slate-700 mb-1">מספר טלפון לקבלת Bit / PayBox</label>
+                    <input type="tel" id="setting-org-phone" placeholder="050-0000000" dir="ltr"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-right focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label for="setting-paybox-url" class="block font-medium text-slate-700 mb-1">קישור ל-PayBox (אופציונלי)</label>
+                    <input type="url" id="setting-paybox-url" placeholder="https://payboxapp.page.link/..." dir="ltr"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-left focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div>
+                    <label for="setting-bit-url" class="block font-medium text-slate-700 mb-1">קישור ל-Bit (אופציונלי)</label>
+                    <input type="url" id="setting-bit-url" placeholder="https://www.bitpay.co.il/app/..." dir="ltr"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-left focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <button type="submit" class="w-full py-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-sm transition mt-2">
+                    שמור הגדרות תשלום
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: אישור איפוס נתונים -->
+    <div id="reset-modal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl space-y-4">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-2xl">
+                <i class="ph-bold ph-warning"></i>
+            </div>
+            <h3 class="font-bold text-lg text-slate-900">איפוס נתוני החדר?</h3>
+            <p class="text-sm text-slate-500">פעולה זו תמחק את כל הכרטיסים הרשומים בחדר זה כדי להתחיל אירוע חדש נקי.</p>
+            <div class="flex gap-2.5 pt-2">
+                <button type="button" id="btn-cancel-reset" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm">ביטול</button>
+                <button type="button" id="btn-confirm-reset" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-sm">כן, אפס הכל</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // ==========================================
+            // 1. קבועים, פרמטרים ומצב (State)
+            // ==========================================
+            const TICKET_PRICE = 15;
+            const urlParams = new URLSearchParams(window.location.search);
+            const rawRoom = (urlParams.get('room') || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+
+            // קריאה/שמירה בטוחה של מזהה חדר ומצב תצוגה
+            function safeGetStorage(key) {
+                try {
+                    return window.localStorage.getItem(key);
+                } catch (err) {
+                    return null;
+                }
+            }
+
+            function safeSetStorage(key, value) {
+                try {
+                    window.localStorage.setItem(key, value);
+                } catch (err) {
+                    // התעלמות בטוחה אם האחסון חסום
+                }
+            }
+
+            const activeRoomId = rawRoom || safeGetStorage('toamia_active_room') || 'main';
+            safeSetStorage('toamia_active_room', activeRoomId);
+
+            const isGuestMode = urlParams.get('mode') === 'guest';
+            const STORAGE_KEY_TICKETS = `toamia_tickets_v1_${activeRoomId}`;
+            const STORAGE_KEY_SETTINGS = `toamia_settings_v1_${activeRoomId}`;
+
+            // יצירת Manifest דינמי עבור PWA (הוספה למסך הבית)
+            (function attachDynamicManifest() {
+                try {
+                    const svgIcon = encodeURIComponent(
+                        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#0f172a"/><circle cx="96" cy="96" r="64" fill="#d97706" opacity="0.22"/><text x="96" y="114" font-size="68" text-anchor="middle" fill="#fbbf24" font-family="sans-serif" font-weight="bold">ט</text></svg>`
+                    );
+                    const manifestObj = {
+                        name: 'טועמיה - כרטיסים וסורק',
+                        short_name: 'טועמיה',
+                        start_url: window.location.href,
+                        display: 'standalone',
+                        background_color: '#0f172a',
+                        theme_color: '#0f172a',
+                        dir: 'rtl',
+                        lang: 'he',
+                        icons: [
+                            {
+                                src: `data:image/svg+xml,${svgIcon}`,
+                                sizes: '192x192',
+                                type: 'image/svg+xml',
+                                purpose: 'any'
+                            }
+                        ]
+                    };
+                    const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                    const manifestUrl = URL.createObjectURL(blob);
+                    const linkEl = document.createElement('link');
+                    linkEl.rel = 'manifest';
+                    linkEl.href = manifestUrl;
+                    document.head.appendChild(linkEl);
+                } catch (err) {
+                    // המשך תקין גם אם דפדפן חוסם Blob Manifest
+                }
+            })();
+
+            let tickets = [];
+            let paymentSettings = {
+                phone: '050-0000000',
+                payboxUrl: '',
+                bitUrl: ''
+            };
+
+            let currentQty = 1;
+            let selectedMethod = 'bit';
+            let pendingDraft = null;
+            let lastGeneratedTicket = null;
+            let qrScannerInstance = null;
+            let isCameraRunning = false;
+            let lastScannedCode = '';
+            let lastScannedAt = 0;
+
+            // ==========================================
+            // 2. פונקציות עזר לקישורים, טעינה ושמירה
+            // ==========================================
+            function buildShareUrl(extraParams) {
+                try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('room', activeRoomId);
+                    if (extraParams && typeof extraParams === 'object') {
+                        Object.entries(extraParams).forEach(([k, v]) => {
+                            if (v === null || v === undefined || v === '') {
+                                url.searchParams.delete(k);
+                            } else {
+                                url.searchParams.set(k, v);
+                            }
+                        });
+                    }
+                    return url.toString();
+                } catch (err) {
+                    const base = window.location.href.split('?')[0];
+                    const params = new URLSearchParams();
+                    params.set('room', activeRoomId);
+                    if (extraParams && extraParams.mode) params.set('mode', extraParams.mode);
+                    return `${base}?${params.toString()}`;
+                }
+            }
+
+            function showToast(message, type) {
+                const container = document.getElementById('toast-container');
+                if (!container) return;
+
+                const palette = {
+                    success: 'bg-emerald-600 text-white',
+                    error: 'bg-rose-600 text-white',
+                    info: 'bg-slate-900 text-white'
+                };
+                const badgeClass = palette[type] || palette.info;
+
+                const toast = document.createElement('div');
+                toast.className = `${badgeClass} px-4 py-3 rounded-2xl shadow-lg text-sm font-bold text-center pointer-events-auto transition-all`;
+                toast.textContent = message;
+                container.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateY(-6px)';
+                    setTimeout(() => {
+                        if (toast.parentNode) toast.parentNode.removeChild(toast);
+                    }, 220);
+                }, 2600);
+            }
+
+            function copyTextToClipboard(text, successMsg) {
+                if (!text) return;
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    navigator.clipboard.writeText(text).then(() => {
+                        showToast(successMsg || 'הועתק ללוח!', 'success');
+                    }).catch(() => {
+                        fallbackExecCopy(text, successMsg);
+                    });
+                } else {
+                    fallbackExecCopy(text, successMsg);
+                }
+            }
+
+            function fallbackExecCopy(text, successMsg) {
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    showToast(successMsg || 'הועתק ללוח!', 'success');
+                } catch (err) {
+                    showToast('לא ניתן להעתיק אוטומטית במכשיר זה', 'error');
+                }
+            }
+
+            function loadData() {
+                try {
+                    const rawTickets = safeGetStorage(STORAGE_KEY_TICKETS);
+                    tickets = rawTickets ? JSON.parse(rawTickets) : [];
+                    if (!Array.isArray(tickets)) tickets = [];
+                } catch (err) {
+                    tickets = [];
+                }
+
+                try {
+                    const rawSettings = safeGetStorage(STORAGE_KEY_SETTINGS);
+                    if (rawSettings) {
+                        const parsed = JSON.parse(rawSettings);
+                        paymentSettings = {
+                            phone: parsed.phone || '050-0000000',
+                            payboxUrl: parsed.payboxUrl || '',
+                            bitUrl: parsed.bitUrl || ''
+                        };
+                    }
+                } catch (err) {
+                    // שמירה על ברירות מחדל
+                }
+            }
+
+            function saveTickets() {
+                safeSetStorage(STORAGE_KEY_TICKETS, JSON.stringify(tickets));
+                renderAdminStatsAndList();
+            }
+
+            function saveSettings() {
+                safeSetStorage(STORAGE_KEY_SETTINGS, JSON.stringify(paymentSettings));
+                updatePaymentDisplay();
+            }
+
+            function getMethodLabel(method) {
+                if (method === 'bit') return 'Bit (ביט)';
+                if (method === 'paybox') return 'PayBox (פייבוקס)';
+                return 'מזומן בכניסה';
+            }
+
+            function generateUniqueTicketCode() {
+                const existingCodes = new Set(tickets.map((t) => String(t.code || '').toUpperCase()));
+                let code = '';
+                let guard = 0;
+                do {
+                    const num = Math.floor(1000 + Math.random() * 9000);
+                    code = `TOA-${num}`;
+                    guard += 1;
+                } while (existingCodes.has(code) && guard < 100);
+                return code;
+            }
+
+            // ==========================================
+            // 3. ניווט בין לשוניות (Tabs) ומצב אורח
+            // ==========================================
+            function switchTab(targetId) {
+                const allowedTarget = isGuestMode ? 'tab-buy' : targetId;
+                const sections = ['tab-buy', 'tab-scan', 'tab-admin'];
+
+                sections.forEach((secId) => {
+                    const el = document.getElementById(secId);
+                    if (!el) return;
+                    if (secId === allowedTarget) {
+                        el.classList.remove('hidden');
+                    } else {
+                        el.classList.add('hidden');
+                    }
+                });
+
+                const navButtons = document.querySelectorAll('.nav-btn');
+                navButtons.forEach((btn) => {
+                    const isActive = btn.getAttribute('data-target') === allowedTarget;
+                    btn.classList.toggle('active', isActive);
+                    btn.classList.toggle('text-amber-600', isActive);
+                    btn.classList.toggle('font-bold', isActive);
+                    btn.classList.toggle('text-slate-400', !isActive);
+                    btn.classList.toggle('font-medium', !isActive);
+
+                    const icon = btn.querySelector('i');
+                    if (icon) {
+                        icon.classList.toggle('ph-fill', isActive);
+                        icon.classList.toggle('ph', !isActive);
+                    }
+                });
+
+                if (allowedTarget !== 'tab-scan' && isCameraRunning) {
+                    stopCamera();
+                }
+                if (allowedTarget === 'tab-admin') {
+                    renderAdminStatsAndList();
+                }
+            }
+
+            // ==========================================
+            // 4. רכישת כרטיס, תשלום והנפקת ברקוד
+            // ==========================================
+            function updateQuantityAndTotal(delta) {
+                const nextQty = currentQty + delta;
+                if (nextQty < 1 || nextQty > 20) return;
+                currentQty = nextQty;
+
+                const qtyDisplay = document.getElementById('ticket-qty-display');
+                const totalDisplay = document.getElementById('total-price-display');
+                if (qtyDisplay) qtyDisplay.textContent = String(currentQty);
+                if (totalDisplay) totalDisplay.textContent = `${currentQty * TICKET_PRICE} ₪`;
+            }
+
+            function selectPaymentMethod(method) {
+                selectedMethod = method;
+                const buttons = document.querySelectorAll('.pay-method-btn');
+                buttons.forEach((btn) => {
+                    const active = btn.getAttribute('data-method') === method;
+                    btn.classList.toggle('border-amber-500', active);
+                    btn.classList.toggle('bg-amber-50/70', active);
+                    btn.classList.toggle('text-amber-950', active);
+                    btn.classList.toggle('border-slate-200', !active);
+                    btn.classList.toggle('bg-white', !active);
+                    btn.classList.toggle('text-slate-600', !active);
+                });
+            }
+
+            function updatePaymentDisplay() {
+                const phoneEl = document.getElementById('organizer-phone-display');
+                if (phoneEl) phoneEl.textContent = paymentSettings.phone || '050-0000000';
+
+                const badgeEl = document.getElementById('payment-badge-title');
+                const extLinkEl = document.getElementById('external-pay-link');
+                const extBtnTextEl = document.getElementById('external-pay-btn-text');
+                const phoneBoxEl = document.getElementById('organizer-phone-box');
+                const instructionEl = document.getElementById('pay-instruction-text');
+                const confirmNoteEl = document.getElementById('confirm-step-note');
+                const confirmBtnLabelEl = document.getElementById('btn-confirm-payment-label');
+
+                if (!pendingDraft) return;
+
+                const amount = pendingDraft.qty * TICKET_PRICE;
+                const qtyEl = document.getElementById('pay-step-qty');
+                const amountEl = document.getElementById('pay-step-amount');
+                if (qtyEl) qtyEl.textContent = String(pendingDraft.qty);
+                if (amountEl) amountEl.textContent = `${amount} ₪`;
+
+                if (pendingDraft.method === 'cash') {
+                    if (badgeEl) {
+                        badgeEl.textContent = 'תשלום במזומן בכניסה';
+                        badgeEl.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800';
+                    }
+                    if (instructionEl) instructionEl.textContent = 'בחרת לשלם במזומן בעמדת הכניסה לאירוע.';
+                    if (phoneBoxEl) phoneBoxEl.classList.add('hidden');
+                    if (extLinkEl) extLinkEl.classList.add('hidden');
+                    if (confirmNoteEl) confirmNoteEl.textContent = 'הכרטיס יופק מיד ויוצג כ"ממתין לתשלום מזומן" עד לאישור הסורק בכניסה.';
+                    if (confirmBtnLabelEl) confirmBtnLabelEl.textContent = 'הנפק כרטיס כניסה';
+                } else {
+                    const isPaybox = pendingDraft.method === 'paybox';
+                    if (badgeEl) {
+                        badgeEl.textContent = isPaybox ? 'תשלום ב-PayBox' : 'תשלום ב-Bit';
+                        badgeEl.className = isPaybox
+                            ? 'text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-800'
+                            : 'text-xs font-bold px-3 py-1 rounded-full bg-cyan-100 text-cyan-800';
+                    }
+                    if (instructionEl) instructionEl.textContent = 'לחץ על הכפתור מטה לפתיחת האפליקציה, או העבר ידנית למספר המארגן:';
+                    if (phoneBoxEl) phoneBoxEl.classList.remove('hidden');
+                    if (extLinkEl) {
+                        extLinkEl.classList.remove('hidden');
+                        const customUrl = isPaybox ? paymentSettings.payboxUrl : paymentSettings.bitUrl;
+                        const cleanDigits = (paymentSettings.phone || '').replace(/\D/g, '');
+                        extLinkEl.href = customUrl || (cleanDigits ? `tel:${cleanDigits}` : '#');
+                        extLinkEl.className = isPaybox
+                            ? 'w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-sm shadow-sm transition'
+                            : 'w-full py-3 px-4 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl flex items-center justify-center gap-2 text-sm shadow-sm transition';
+                    }
+                    if (extBtnTextEl) {
+                        extBtnTextEl.textContent = isPaybox ? 'פתח PayBox לתשלום' : 'פתח אפליקציית Bit לתשלום';
+                    }
+                    if (confirmNoteEl) confirmNoteEl.textContent = 'לאחר ביצוע ההעברה באפליקציה, לחץ על הכפתור למטה להנפקת ברקוד הכניסה שלך.';
+                    if (confirmBtnLabelEl) confirmBtnLabelEl.textContent = 'ביצעתי העברה, הנפק כרטיס';
+                }
+            }
+
+            function renderQrCode(codeText) {
+                const wrapper = document.getElementById('qrcode-canvas-wrapper');
+                if (!wrapper) return;
+                wrapper.innerHTML = '';
+
+                try {
+                    if (typeof window.QRCode === 'function') {
+                        new window.QRCode(wrapper, {
+                            text: codeText,
+                            width: 164,
+                            height: 164,
+                            colorDark: '#0f172a',
+                            colorLight: '#ffffff',
+                            correctLevel: window.QRCode.CorrectLevel.H
+                        });
+                        return;
+                    }
+                } catch (err) {
+                    // נפילה לציור חלופי אם הספרייה לא נטענה
+                }
+
+                const fallbackBox = document.createElement('div');
+                fallbackBox.className = 'w-40 h-40 border-4 border-slate-900 rounded-xl flex flex-col items-center justify-center bg-slate-50 p-2';
+                fallbackBox.innerHTML = `<span class="text-xs text-slate-500">קוד QR</span><span class="font-mono font-extrabold text-base text-slate-900 mt-1">${codeText}</span>`;
+                wrapper.appendChild(fallbackBox);
+            }
+
+            function showGeneratedTicketCard(ticket) {
+                lastGeneratedTicket = ticket;
+                const formCard = document.getElementById('purchase-form-card');
+                const payCard = document.getElementById('payment-step-card');
+                const genCard = document.getElementById('generated-ticket-container');
+
+                if (formCard) formCard.classList.add('hidden');
+                if (payCard) payCard.classList.add('hidden');
+                if (genCard) genCard.classList.remove('hidden');
+
+                renderQrCode(ticket.code);
+
+                const nameEl = document.getElementById('card-guest-name');
+                const qtyEl = document.getElementById('card-guest-qty');
+                const phoneEl = document.getElementById('card-guest-phone');
+                const payEl = document.getElementById('card-payment-method');
+                const codeEl = document.getElementById('card-ticket-id');
+
+                if (nameEl) nameEl.textContent = ticket.name;
+                if (qtyEl) qtyEl.textContent = `${ticket.qty} כרטיסים (${ticket.amount} ₪)`;
+                if (phoneEl) phoneEl.textContent = ticket.phone;
+                if (payEl) payEl.textContent = getMethodLabel(ticket.paymentMethod);
+                if (codeEl) codeEl.textContent = ticket.code;
+            }
+
+            function downloadTicketCardAsImage() {
+                if (!lastGeneratedTicket) {
+                    showToast('אין כרטיס מונפק לשמירה', 'error');
+                    return;
+                }
+
+                try {
+                    const wrapper = document.getElementById('qrcode-canvas-wrapper');
+                    const qrCanvas = wrapper ? wrapper.querySelector('canvas') : null;
+                    const qrImg = wrapper ? wrapper.querySelector('img') : null;
+
+                    const exportCanvas = document.createElement('canvas');
+                    exportCanvas.width = 640;
+                    exportCanvas.height = 880;
+                    const ctx = exportCanvas.getContext('2d');
+                    if (!ctx) {
+                        showToast('הדפדפן אינו תומך בייצוא תמונה', 'error');
+                        return;
+                    }
+
+                    // רקע כרטיס
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+                    // כותרת עליונה כהה עם גוון ענבר
+                    const headerGrad = ctx.createLinearGradient(0, 0, 640, 190);
+                    headerGrad.addColorStop(0, '#0f172a');
+                    headerGrad.addColorStop(1, '#78350f');
+                    ctx.fillStyle = headerGrad;
+                    ctx.fillRect(0, 0, 640, 190);
+
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.font = 'bold 22px Heebo, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('כרטיס כניסה רשמי', 320, 58);
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 46px Rubik, sans-serif';
+                    ctx.fillText('טועמיה', 320, 118);
+
+                    ctx.fillStyle = '#fde68a';
+                    ctx.font = '20px Heebo, sans-serif';
+                    ctx.fillText('התוועדות שירים, ניגונים וחמין', 320, 156);
+
+                    // ציור הברקוד
+                    const drawDetailsAndSave = () => {
+                        ctx.fillStyle = '#0f172a';
+                        ctx.font = 'bold 26px Heebo, sans-serif';
+                        ctx.textAlign = 'center';
+                        ctx.fillText(`שם: ${lastGeneratedTicket.name}`, 320, 520);
+
+                        ctx.fillStyle = '#d97706';
+                        ctx.font = 'bold 24px Heebo, sans-serif';
+                        ctx.fillText(`כמות: ${lastGeneratedTicket.qty} כרטיסים (${lastGeneratedTicket.amount} ₪)`, 320, 560);
+
+                        ctx.fillStyle = '#475569';
+                        ctx.font = '21px Heebo, sans-serif';
+                        ctx.fillText(`טלפון: ${lastGeneratedTicket.phone} • ${getMethodLabel(lastGeneratedTicket.paymentMethod)}`, 320, 600);
+
+                        ctx.fillStyle = '#0f172a';
+                        ctx.font = 'bold 34px monospace';
+                        ctx.fillText(lastGeneratedTicket.code, 320, 670);
+
+                        ctx.strokeStyle = '#e2e8f0';
+                        ctx.lineWidth = 4;
+                        ctx.strokeRect(16, 16, exportCanvas.width - 32, exportCanvas.height - 32);
+
+                        const dataUrl = exportCanvas.toDataURL('image/png');
+                        const a = document.createElement('a');
+                        a.href = dataUrl;
+                        a.download = `toamia-${lastGeneratedTicket.code}.png`;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        showToast('הכרטיס נשמר כתמונה!', 'success');
+                    };
+
+                    if (qrCanvas) {
+                        ctx.drawImage(qrCanvas, 210, 235, 220, 220);
+                        drawDetailsAndSave();
+                    } else if (qrImg && qrImg.src) {
+                        const imgObj = new Image();
+                        imgObj.onload = () => {
+                            ctx.drawImage(imgObj, 210, 235, 220, 220);
+                            drawDetailsAndSave();
+                        };
+                        imgObj.onerror = drawDetailsAndSave;
+                        imgObj.src = qrImg.src;
+                    } else {
+                        drawDetailsAndSave();
+                    }
+                } catch (err) {
+                    showToast('אירעה שגיאה בשמירת התמונה', 'error');
+                }
+            }
+
+            // ==========================================
+            // 5. סורק ברקודים (מצלמה + בדיקה ידנית)
+            // ==========================================
+            function renderScanFeedback(status, title, desc, meta) {
+                const box = document.getElementById('scan-result-box');
+                const iconEl = document.getElementById('scan-result-icon');
+                const titleEl = document.getElementById('scan-result-title');
+                const descEl = document.getElementById('scan-result-desc');
+                const metaEl = document.getElementById('scan-result-meta');
+                if (!box || !iconEl || !titleEl || !descEl || !metaEl) return;
+
+                box.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-400', 'text-emerald-950', 'bg-amber-50', 'border-amber-400', 'text-amber-950', 'bg-rose-50', 'border-rose-400', 'text-rose-950');
+                iconEl.className = 'w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-2xl';
+
+                if (status === 'valid') {
+                    box.classList.add('bg-emerald-50', 'border-emerald-400', 'text-emerald-950');
+                    iconEl.classList.add('bg-emerald-500', 'text-white');
+                    iconEl.innerHTML = '<i class="ph-bold ph-check"></i>';
+                } else if (status === 'duplicate') {
+                    box.classList.add('bg-amber-50', 'border-amber-400', 'text-amber-950');
+                    iconEl.classList.add('bg-amber-500', 'text-white');
+                    iconEl.innerHTML = '<i class="ph-bold ph-warning"></i>';
+                } else {
+                    box.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-950');
+                    iconEl.classList.add('bg-rose-500', 'text-white');
+                    iconEl.innerHTML = '<i class="ph-bold ph-x"></i>';
+                }
+
+                titleEl.textContent = title;
+                descEl.textContent = desc;
+                metaEl.textContent = meta || '';
+            }
+
+            function processTicketCode(rawCode) {
+                const normalized = String(rawCode || '').trim().toUpperCase();
+                if (!normalized) {
+                    showToast('נא להזין קוד כרטיס', 'error');
+                    return;
+                }
+
+                const now = Date.now();
+                if (normalized === lastScannedCode && now - lastScannedAt < 2500) {
+                    return;
+                }
+                lastScannedCode = normalized;
+                lastScannedAt = now;
+
+                const idx = tickets.findIndex((t) => String(t.code || '').toUpperCase() === normalized);
+                if (idx === -1) {
+                    renderScanFeedback(
+                        'invalid',
+                        'כרטיס לא נמצא במערכת',
+                        `הקוד ${normalized} אינו מופיע ברשימת הכרטיסים של חדר "${activeRoomId}".`,
+                        `קוד נסרק: ${normalized}`
+                    );
+                    return;
+                }
+
+                const ticket = tickets[idx];
+                if (ticket.checkedIn) {
+                    const timeStr = ticket.checkedInAt
+                        ? new Date(ticket.checkedInAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })
+                        : '';
+                    renderScanFeedback(
+                        'duplicate',
+                        'כרטיס כבר נסרק ונכנס!',
+                        `${ticket.name} (${ticket.qty} כרטיסים) כבר אושר לכניסה${timeStr ? ` בשעה ${timeStr}` : ''}.`,
+                        `קוד: ${ticket.code} • ${ticket.phone}`
+                    );
+                    return;
+                }
+
+                tickets[idx] = {
+                    ...ticket,
+                    checkedIn: true,
+                    checkedInAt: new Date().toISOString()
+                };
+                saveTickets();
+
+                renderScanFeedback(
+                    'valid',
+                    'כניסה מאושרת! ברוך הבא',
+                    `${ticket.name} • ${ticket.qty} כרטיסים (${getMethodLabel(ticket.paymentMethod)})`,
+                    `קוד: ${ticket.code} • ${ticket.phone}`
+                );
+            }
+
+            async function startCamera() {
+                if (isCameraRunning) return;
+                const placeholder = document.getElementById('camera-placeholder');
+                const labelEl = document.getElementById('camera-btn-label');
+
+                if (typeof window.Html5Qrcode !== 'function') {
+                    showToast('ספריית המצלמה לא נטענה, ניתן לאמת קוד ידנית', 'error');
+                    return;
+                }
+
+                try {
+                    if (!qrScannerInstance) {
+                        qrScannerInstance = new window.Html5Qrcode('qr-reader');
+                    }
+                    await qrScannerInstance.start(
+                        { facingMode: 'environment' },
+                        { fps: 10, qrbox: { width: 210, height: 210 } },
+                        (decodedText) => {
+                            processTicketCode(decodedText);
+                        },
+                        () => {
+                            // התעלמות מפריימים ללא ברקוד
+                        }
+                    );
+                    isCameraRunning = true;
+                    if (placeholder) placeholder.classList.add('hidden');
+                    if (labelEl) labelEl.textContent = 'כבה מצלמה';
+                } catch (err) {
+                    isCameraRunning = false;
+                    showToast('לא ניתן להפעיל מצלמה. בדוק הרשאות או אמת קוד ידנית.', 'error');
+                }
+            }
+
+            async function stopCamera() {
+                const placeholder = document.getElementById('camera-placeholder');
+                const labelEl = document.getElementById('camera-btn-label');
+                try {
+                    if (qrScannerInstance && isCameraRunning) {
+                        await qrScannerInstance.stop();
+                    }
+                } catch (err) {
+                    // עצירה בטוחה
+                } finally {
+                    isCameraRunning = false;
+                    if (placeholder) placeholder.classList.remove('hidden');
+                    if (labelEl) labelEl.textContent = 'הפעל מצלמה';
+                }
+            }
+
+            // ==========================================
+            // 6. לוח בקרה וניהול מוזמנים (Admin)
+            // ==========================================
+            function renderAdminStatsAndList() {
+                const totalTickets = tickets.reduce((acc, t) => acc + (Number(t.qty) || 1), 0);
+                const checkedInTickets = tickets
+                    .filter((t) => Boolean(t.checkedIn))
+                    .reduce((acc, t) => acc + (Number(t.qty) || 1), 0);
+                const revenue = tickets.reduce((acc, t) => acc + (Number(t.amount) || (Number(t.qty) || 1) * TICKET_PRICE), 0);
+
+                const totalEl = document.getElementById('stat-total-tickets');
+                const checkedEl = document.getElementById('stat-checked-in');
+                const revEl = document.getElementById('stat-revenue');
+                if (totalEl) totalEl.textContent = String(totalTickets);
+                if (checkedEl) checkedEl.textContent = String(checkedInTickets);
+                if (revEl) revEl.textContent = `${revenue}₪`;
+
+                const listContainer = document.getElementById('tickets-list-container');
+                if (!listContainer) return;
+
+                const searchInput = document.getElementById('admin-search-input');
+                const filterSelect = document.getElementById('admin-filter-select');
+                const q = searchInput ? searchInput.value.trim().toLowerCase() : '';
+                const statusFilter = filterSelect ? filterSelect.value : 'all';
+
+                const filtered = tickets.filter((t) => {
+                    if (statusFilter === 'pending' && t.checkedIn) return false;
+                    if (statusFilter === 'checked_in' && !t.checkedIn) return false;
+                    if (!q) return true;
+                    const hay = `${t.name || ''} ${t.phone || ''} ${t.code || ''}`.toLowerCase();
+                    return hay.includes(q);
+                });
+
+                if (filtered.length === 0) {
+                    listContainer.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">${tickets.length === 0 ? 'עדיין לא נרכשו כרטיסים לחדר זה.' : 'לא נמצאו תוצאות תואמות לחיפוש.'}</div>`;
+                    return;
+                }
+
+                listContainer.innerHTML = '';
+                filtered.forEach((ticket) => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-slate-50 border border-slate-200/80 rounded-2xl p-3 flex items-center justify-between gap-2.5';
+
+                    const infoCol = document.createElement('div');
+                    infoCol.className = 'min-w-0 flex-1';
+
+                    const topRow = document.createElement('div');
+                    topRow.className = 'flex items-center gap-2 flex-wrap';
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'font-bold text-sm text-slate-900 truncate';
+                    nameSpan.textContent = ticket.name;
+
+                    const codeBadge = document.createElement('span');
+                    codeBadge.className = 'font-mono text-[11px] font-bold bg-white border border-slate-200 px-2 py-0.5 rounded-md text-slate-700';
+                    codeBadge.textContent = ticket.code;
+
+                    topRow.appendChild(nameSpan);
+                    topRow.appendChild(codeBadge);
+
+                    const metaRow = document.createElement('p');
+                    metaRow.className = 'text-xs text-slate-500 mt-1 truncate';
+                    metaRow.textContent = `${ticket.qty} כרטיסים • ${ticket.amount} ₪ • ${getMethodLabel(ticket.paymentMethod)} • ${ticket.phone}`;
+
+                    infoCol.appendChild(topRow);
+                    infoCol.appendChild(metaRow);
+
+                    const actionBtn = document.createElement('button');
+                    actionBtn.type = 'button';
+                    actionBtn.className = ticket.checkedIn
+                        ? 'shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 transition'
+                        : 'shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 transition';
+                    actionBtn.textContent = ticket.checkedIn ? 'נכנס ✓' : 'אשר כניסה';
+                    actionBtn.addEventListener('click', () => {
+                        const targetIdx = tickets.findIndex((item) => item.id === ticket.id);
+                        if (targetIdx !== -1) {
+                            const nextChecked = !tickets[targetIdx].checkedIn;
+                            tickets[targetIdx] = {
+                                ...tickets[targetIdx],
+                                checkedIn: nextChecked,
+                                checkedInAt: nextChecked ? new Date().toISOString() : null
+                            };
+                            saveTickets();
+                            showToast(nextChecked ? `${ticket.name} סומן כנכנס` : `סטטוס ${ticket.name} הוחזר לממתין`, 'info');
+                        }
+                    });
+
+                    card.appendChild(infoCol);
+                    card.appendChild(actionBtn);
+                    listContainer.appendChild(card);
+                });
+            }
+
+            // ==========================================
+            // 7. אתחול מאזיני אירועים (Event Listeners)
+            // ==========================================
+            function bindEvents() {
+                // ניווט בתפריט התחתון
+                document.querySelectorAll('.nav-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const target = btn.getAttribute('data-target');
+                        if (target) switchTab(target);
+                    });
+                });
+
+                // באנר הדרכה להתקנה והעתקת קישור לאורחים
+                const dismissBannerBtn = document.getElementById('btn-dismiss-install-banner');
+                const installBanner = document.getElementById('install-help-banner');
+                if (dismissBannerBtn && installBanner) {
+                    dismissBannerBtn.addEventListener('click', () => {
+                        installBanner.classList.add('hidden');
+                        safeSetStorage('toamia_hide_install_banner', '1');
+                    });
+                }
+
+                const bannerCopyGuestBtn = document.getElementById('btn-banner-copy-guest');
+                if (bannerCopyGuestBtn) {
+                    bannerCopyGuestBtn.addEventListener('click', () => {
+                        const guestUrl = buildShareUrl({ mode: 'guest' });
+                        copyTextToClipboard(guestUrl, 'קישור ההזמנה לאורחים הועתק!');
+                    });
+                }
+
+                const bannerOpenExtBtn = document.getElementById('btn-banner-open-external');
+                if (bannerOpenExtBtn) {
+                    bannerOpenExtBtn.addEventListener('click', () => {
+                        const cleanUrl = buildShareUrl({ mode: isGuestMode ? 'guest' : null });
+                        copyTextToClipboard(cleanUrl, 'הקישור הנקי הועתק לפתיחה בדפדפן!');
+                    });
+                }
+
+                // כמות כרטיסים ואמצעי תשלום
+                const minusBtn = document.getElementById('btn-qty-minus');
+                const plusBtn = document.getElementById('btn-qty-plus');
+                if (minusBtn) minusBtn.addEventListener('click', () => updateQuantityAndTotal(-1));
+                if (plusBtn) plusBtn.addEventListener('click', () => updateQuantityAndTotal(1));
+
+                document.querySelectorAll('.pay-method-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        const method = btn.getAttribute('data-method');
+                        if (method) selectPaymentMethod(method);
+                    });
+                });
+
+                // שליחת טופס הזמנה לשלב התשלום
+                const ticketForm = document.getElementById('ticket-form');
+                if (ticketForm) {
+                    ticketForm.addEventListener('submit', (e) => {
+                        e.preventDefault();
+                        const nameInput = document.getElementById('buyer-name');
+                        const phoneInput = document.getElementById('buyer-phone');
+                        const name = nameInput ? nameInput.value.trim() : '';
+                        const phone = phoneInput ? phoneInput.value.trim() : '';
+
+                        if (!name || !phone) {
+                            showToast('נא למלא שם מלא ומספר טלפון', 'error');
+                            return;
+                        }
+
+                        pendingDraft = {
+                            name,
+                            phone,
+                            qty: currentQty,
+                            amount: currentQty * TICKET_PRICE,
+                            method: selectedMethod
+                        };
+
+                        updatePaymentDisplay();
+
+                        const formCard = document.getElementById('purchase-form-card');
+                        const payCard = document.getElementById('payment-step-card');
+                        if (formCard) formCard.classList.add('hidden');
+                        if (payCard) payCard.classList.remove('hidden');
+                    });
+                }
+
+                const backToFormBtn = document.getElementById('btn-back-to-form');
+                if (backToFormBtn) {
+                    backToFormBtn.addEventListener('click', () => {
+                        const formCard = document.getElementById('purchase-form-card');
+                        const payCard = document.getElementById('payment-step-card');
+                        if (payCard) payCard.classList.add('hidden');
+                        if (formCard) formCard.classList.remove('hidden');
+                    });
+                }
+
+                const copyOrgPhoneBtn = document.getElementById('btn-copy-org-phone');
+                if (copyOrgPhoneBtn) {
+                    copyOrgPhoneBtn.addEventListener('click', () => {
+                        copyTextToClipboard(paymentSettings.phone || '050-0000000', 'מספר הטלפון הועתק!');
+                    });
+                }
+
+                // אישור תשלום והנפקת כרטיס + ברקוד
+                const confirmPaymentBtn = document.getElementById('btn-confirm-payment-done');
+                if (confirmPaymentBtn) {
+                    confirmPaymentBtn.addEventListener('click', () => {
+                        if (!pendingDraft) return;
+                        const newTicket = {
+                            id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                            code: generateUniqueTicketCode(),
+                            name: pendingDraft.name,
+                            phone: pendingDraft.phone,
+                            qty: pendingDraft.qty,
+                            amount: pendingDraft.amount,
+                            paymentMethod: pendingDraft.method,
+                            checkedIn: false,
+                            checkedInAt: null,
+                            createdAt: new Date().toISOString()
+                        };
+
+                        tickets.unshift(newTicket);
+                        saveTickets();
+                        pendingDraft = null;
+                        showGeneratedTicketCard(newTicket);
+                        showToast('הכרטיס והברקוד הופקו בהצלחה!', 'success');
+                    });
+                }
+
+                const downloadBtn = document.getElementById('btn-download-ticket');
+                if (downloadBtn) downloadBtn.addEventListener('click', downloadTicketCardAsImage);
+
+                const copyCodeBtn = document.getElementById('btn-copy-code');
+                if (copyCodeBtn) {
+                    copyCodeBtn.addEventListener('click', () => {
+                        if (lastGeneratedTicket) {
+                            copyTextToClipboard(lastGeneratedTicket.code, `קוד הכרטיס ${lastGeneratedTicket.code} הועתק!`);
+                        }
+                    });
+                }
+
+                const newPurchaseBtn = document.getElementById('btn-new-purchase');
+                if (newPurchaseBtn) {
+                    newPurchaseBtn.addEventListener('click', () => {
+                        lastGeneratedTicket = null;
+                        currentQty = 1;
+                        const qtyDisplay = document.getElementById('ticket-qty-display');
+                        const totalDisplay = document.getElementById('total-price-display');
+                        if (qtyDisplay) qtyDisplay.textContent = '1';
+                        if (totalDisplay) totalDisplay.textContent = `${TICKET_PRICE} ₪`;
+                        if (ticketForm) ticketForm.reset();
+                        selectPaymentMethod('bit');
+
+                        const genCard = document.getElementById('generated-ticket-container');
+                        const formCard = document.getElementById('purchase-form-card');
+                        if (genCard) genCard.classList.add('hidden');
+                        if (formCard) formCard.classList.remove('hidden');
+                    });
+                }
+
+                // סורק מצלמה ואימות ידני
+                const toggleCamBtn = document.getElementById('btn-toggle-camera');
+                if (toggleCamBtn) {
+                    toggleCamBtn.addEventListener('click', () => {
+                        if (isCameraRunning) {
+                            stopCamera();
+                        } else {
+                            startCamera();
+                        }
+                    });
+                }
+
+                const manualVerifyForm = document.getElementById('manual-verify-form');
+                if (manualVerifyForm) {
+                    manualVerifyForm.addEventListener('submit', (e) => {
+                        e.preventDefault();
+                        const inputEl = document.getElementById('manual-code-input');
+                        if (!inputEl) return;
+                        processTicketCode(inputEl.value);
+                        inputEl.value = '';
+                    });
+                }
+
+                // קישורי אורחים ומנהלים בניהול
+                const copyGuestBtn = document.getElementById('btn-copy-guest-link');
+                if (copyGuestBtn) {
+                    copyGuestBtn.addEventListener('click', () => {
+                        const guestUrl = buildShareUrl({ mode: 'guest' });
+                        copyTextToClipboard(guestUrl, 'קישור ההזמנה לאורחים הועתק!');
+                    });
+                }
+
+                const copyAdminBtn = document.getElementById('btn-copy-admin-link');
+                if (copyAdminBtn) {
+                    copyAdminBtn.addEventListener('click', () => {
+                        const adminUrl = buildShareUrl({ mode: null });
+                        copyTextToClipboard(adminUrl, 'קישור המנהלים המלא הועתק!');
+                    });
+                }
+
+                // חיפוש וסינון רשימת מוזמנים
+                const searchInput = document.getElementById('admin-search-input');
+                const filterSelect = document.getElementById('admin-filter-select');
+                if (searchInput) searchInput.addEventListener('input', renderAdminStatsAndList);
+                if (filterSelect) filterSelect.addEventListener('change', renderAdminStatsAndList);
+
+                // מודאל הגדרות תשלום
+                const payModal = document.getElementById('pay-settings-modal');
+                const openPayBtn = document.getElementById('btn-open-pay-settings');
+                const closePayBtn = document.getElementById('btn-close-pay-settings');
+                const paySettingsForm = document.getElementById('pay-settings-form');
+
+                if (openPayBtn && payModal) {
+                    openPayBtn.addEventListener('click', () => {
+                        const pEl = document.getElementById('setting-org-phone');
+                        const pbEl = document.getElementById('setting-paybox-url');
+                        const bEl = document.getElementById('setting-bit-url');
+                        if (pEl) pEl.value = paymentSettings.phone || '';
+                        if (pbEl) pbEl.value = paymentSettings.payboxUrl || '';
+                        if (bEl) bEl.value = paymentSettings.bitUrl || '';
+                        payModal.classList.remove('hidden');
+                        payModal.classList.add('flex');
+                    });
+                }
+
+                if (closePayBtn && payModal) {
+                    closePayBtn.addEventListener('click', () => {
+                        payModal.classList.add('hidden');
+                        payModal.classList.remove('flex');
+                    });
+                }
+
+                if (paySettingsForm && payModal) {
+                    paySettingsForm.addEventListener('submit', (e) => {
+                        e.preventDefault();
+                        const pEl = document.getElementById('setting-org-phone');
+                        const pbEl = document.getElementById('setting-paybox-url');
+                        const bEl = document.getElementById('setting-bit-url');
+
+                        paymentSettings = {
+                            phone: (pEl ? pEl.value.trim() : '') || '050-0000000',
+                            payboxUrl: pbEl ? pbEl.value.trim() : '',
+                            bitUrl: bEl ? bEl.value.trim() : ''
+                        };
+                        saveSettings();
+                        payModal.classList.add('hidden');
+                        payModal.classList.remove('flex');
+                        showToast('הגדרות התשלום נשמרו!', 'success');
+                    });
+                }
+
+                // מודאל איפוס נתונים
+                const resetModal = document.getElementById('reset-modal');
+                const openResetBtn = document.getElementById('btn-open-reset-modal');
+                const cancelResetBtn = document.getElementById('btn-cancel-reset');
+                const confirmResetBtn = document.getElementById('btn-confirm-reset');
+
+                if (openResetBtn && resetModal) {
+                    openResetBtn.addEventListener('click', () => {
+                        resetModal.classList.remove('hidden');
+                        resetModal.classList.add('flex');
+                    });
+                }
+                if (cancelResetBtn && resetModal) {
+                    cancelResetBtn.addEventListener('click', () => {
+                        resetModal.classList.add('hidden');
+                        resetModal.classList.remove('flex');
+                    });
+                }
+                if (confirmResetBtn && resetModal) {
+                    confirmResetBtn.addEventListener('click', () => {
+                        tickets = [];
+                        saveTickets();
+                        resetModal.classList.add('hidden');
+                        resetModal.classList.remove('flex');
+                        showToast('נתוני החדר אופסו בהצלחה', 'info');
+                    });
+                }
+            }
+
+            // ==========================================
+            // 8. הפעלה ראשונית
+            // ==========================================
+            window.addEventListener('DOMContentLoaded', () => {
+                loadData();
+                bindEvents();
+
+                const roomPill = document.getElementById('room-pill');
+                if (roomPill) roomPill.textContent = `חדר: ${activeRoomId}`;
+
+                const guestUrl = buildShareUrl({ mode: 'guest' });
+                const guestPreview = document.getElementById('guest-link-preview');
+                const guestAnchor = document.getElementById('open-guest-link-anchor');
+                if (guestPreview) guestPreview.textContent = guestUrl;
+                if (guestAnchor) guestAnchor.href = guestUrl;
+
+                // הצגת באנר עזרה להתקנה במסך הבית
+                const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+                const installBanner = document.getElementById('install-help-banner');
+                if (installBanner && !isStandalone && safeGetStorage('toamia_hide_install_banner') !== '1') {
+                    installBanner.classList.remove('hidden');
+                }
+
+                // מצב אורח: הסתרת תפריט הניהול והשארת מסך הזמנה בלבד
+                if (isGuestMode) {
+                    const bottomNav = document.getElementById('bottom-nav');
+                    if (bottomNav) bottomNav.classList.add('hidden');
+                    document.body.classList.remove('pb-24');
+                    document.body.classList.add('pb-8');
+                    switchTab('tab-buy');
+                } else {
+                    switchTab('tab-buy');
+                    renderAdminStatsAndList();
+                }
+            });
+        })();
+    </script>
+</body>
+</html>
